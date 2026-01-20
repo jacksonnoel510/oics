@@ -1,0 +1,139 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: oics_db 
+      POSTGRES_USER: oics_user
+      POSTGRES_PASSWORD: oics_pass
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-oics_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=oics.config.settings.base 
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    working_dir: /app  
+    volumes:
+      - media_volume:/app/media
+      - static_volume:/app/static
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "cd /app && python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             python manage.py createcachetable &&
+             daphne -b 0.0.0.0 -p 8000 oics.config.asgi:application" 
+    restart: unless-stopped
+    logging: *default-logging
+
+  celery:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=oics.config.settings.base  
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    working_dir: /app 
+    volumes:
+      - media_volume:/app/media
+      - logs_volume:/app/logs
+    depends_on:
+      - redis
+      - backend
+    command: sh -c "cd /app/oics && celery -A config worker -l info --concurrency=4"  
+    restart: unless-stopped
+    logging: *default-logging
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=oics.config.settings.base 
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    working_dir: /app  # ← CHANGED to /app
+    volumes:
+      - logs_volume:/app/logs
+    depends_on:
+      - redis
+      - backend
+    command: sh -c "cd /app/oics && celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler"  # Keep 'config' (no 'oics.')
+    restart: unless-stopped
+    logging: *default-logging
+
+  # nginx:
+  #   image: nginx:alpine
+  #   volumes:
+  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./nginx/ssl:/etc/nginx/ssl:ro
+  #     - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+  #     - static_volume:/static:ro
+  #     - media_volume:/media:ro
+  #     - ./logs/nginx:/var/log/nginx
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   depends_on:
+  #     - backend
+  #   restart: unless-stopped
+  #   logging: *default-logging
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_volume:
+  static_volume:
+  logs_volume:

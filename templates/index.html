@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Teacher WebSocket Test</title>
+</head>
+<body>
+    <h1>Teacher WebSocket Test</h1>
+    
+    <div id="status">Connecting...</div>
+    
+    <div>
+        <h3>Test Commands:</h3>
+        <button onclick="sendCommand('mute_all')">Mute All Students</button>
+        <button onclick="sendCommand('unmute_all')">Unmute All Students</button>
+        <button onclick="sendAnnouncement()">Send Announcement</button>
+        <button onclick="startPoll()">Start Poll</button>
+    </div>
+    
+    <div id="messages"></div>
+
+    <script>
+        const classroomId = '53c3e664-fdea-49aa-8c58-14acf4ff57d8';
+        const wsUrl = "ws://localhost:8000/ws/teacher/53c3e664-fdea-49aa-8c58-14acf4ff57d8/";
+        
+        let socket = null;
+        const statusElement = document.getElementById('status');
+        const messagesElement = document.getElementById('messages');
+        
+        function connect() {
+            socket = new WebSocket(wsUrl);
+            
+            socket.onopen = function() {
+                statusElement.textContent = '✅ Connected';
+                statusElement.style.color = 'green';
+                logMessage('Connected to classroom: ' + classroomId);
+            };
+            
+            socket.onmessage = function(event) {
+                logMessage('Received: ' + event.data);
+            };
+            
+            socket.onclose = function() {
+                statusElement.textContent = '❌ Disconnected';
+                statusElement.style.color = 'red';
+                logMessage('Connection closed');
+                
+                // Try to reconnect after 3 seconds
+                setTimeout(connect, 3000);
+            };
+            
+            socket.onerror = function(error) {
+                logMessage('Error: ' + error);
+            };
+        }
+        
+        function sendCommand(command) {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const message = JSON.stringify({ command: command });
+                socket.send(message);
+                logMessage('Sent: ' + message);
+            } else {
+                logMessage('Cannot send: WebSocket not connected');
+            }
+        }
+        
+        function sendAnnouncement() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const announcement = {
+                    command: 'send_announcement',
+                    announcement: {
+                        title: 'Important Announcement',
+                        message: 'This is a test announcement from the teacher console.',
+                        priority: 'normal'
+                    }
+                };
+                socket.send(JSON.stringify(announcement));
+                logMessage('Sent announcement');
+            }
+        }
+        
+        function startPoll() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const poll = {
+                    command: 'start_poll',
+                    poll: {
+                        title: 'Quick Poll',
+                        description: 'What is your favorite programming language?',
+                        options: ['Python', 'JavaScript', 'Java', 'C++', 'Other'],
+                        duration: 60,
+                        is_anonymous: true,
+                        allow_multiple: false,
+                        show_results_immediately: true
+                    }
+                };
+                socket.send(JSON.stringify(poll));
+                logMessage('Started poll');
+            }
+        }
+        
+        function logMessage(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const messageDiv = document.createElement('div');
+            messageDiv.textContent = `[${timestamp}] ${message}`;
+            messagesElement.appendChild(messageDiv);
+            messagesElement.scrollTop = messagesElement.scrollHeight;
+        }
+        
+        // Connect on page load
+        connect();
+    </script>
+</body>
+</html>

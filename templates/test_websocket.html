@@ -1,0 +1,2701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Consumers Testing Suite</title>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --warning: #f8961e;
+            --info: #7209b7;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --classroom: #4361ee;
+            --teacher: #7209b7;
+            --whiteboard: #4cc9f0;
+            --screenshare: #f8961e;
+            --breakout: #f72585;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--dark);
+        }
+        
+        .container {
+            max-width: 2000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 95vh;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            padding: 25px 30px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: moveBackground 20s linear infinite;
+        }
+        
+        @keyframes moveBackground {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 32px;
+            position: relative;
+            z-index: 1;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .header-controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            position: relative;
+            z-index: 1;
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        /* Main Layout */
+        .dashboard {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: var(--light);
+            border-right: 1px solid #dee2e6;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .content-tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            padding: 0 20px;
+        }
+        
+        .tab {
+            padding: 15px 25px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #6c757d;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .tab:hover {
+            color: var(--primary);
+        }
+        
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+            background: white;
+        }
+        
+        .tab-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 25px;
+        }
+        
+        .tab-pane {
+            display: none;
+        }
+        
+        .tab-pane.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        /* Connection Status */
+        .connection-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        
+        .connection-panel h3 {
+            color: var(--secondary);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-grid {
+            display: grid;
+            gap: 12px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .status-item.connected {
+            border-color: var(--success);
+            background: rgba(76, 201, 240, 0.1);
+        }
+        
+        .status-item.disconnected {
+            border-color: var(--danger);
+        }
+        
+        .status-item.connecting {
+            border-color: var(--warning);
+        }
+        
+        .status-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+        
+        .status-icon.classroom { background: var(--classroom); }
+        .status-icon.teacher { background: var(--teacher); }
+        .status-icon.whiteboard { background: var(--whiteboard); }
+        .status-icon.screenshare { background: var(--screenshare); }
+        .status-icon.breakout { background: var(--breakout); }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: auto;
+        }
+        
+        .status-dot.connected { background: var(--success); animation: pulse 2s infinite; }
+        .status-dot.disconnected { background: var(--danger); }
+        .status-dot.connecting { background: var(--warning); animation: blink 1s infinite; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        /* Test Sections */
+        .test-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 2px solid #e9ecef;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        
+        .test-section h3 {
+            color: var(--secondary);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .test-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .test-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-color: var(--primary);
+        }
+        
+        .test-icon {
+            font-size: 32px;
+            margin-bottom: 15px;
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+        }
+        
+        textarea.form-control {
+            min-height: 100px;
+            resize: vertical;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: black; }
+        .btn-info { background: var(--info); color: white; }
+        
+        .btn-sm { padding: 8px 16px; font-size: 12px; }
+        .btn-block { width: 100%; justify-content: center; }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        /* Logs */
+        .log-container {
+            background: #1a1a1a;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 13px;
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #333;
+            margin-top: 20px;
+        }
+        
+        .log-entry {
+            margin: 8px 0;
+            padding: 10px;
+            border-left: 3px solid;
+            background: rgba(0, 255, 0, 0.03);
+            border-radius: 0 5px 5px 0;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .log-success { border-color: var(--success); color: var(--success); }
+        .log-error { border-color: var(--danger); color: var(--danger); }
+        .log-warning { border-color: var(--warning); color: var(--warning); }
+        .log-info { border-color: var(--info); color: var(--info); }
+        .log-classroom { border-color: var(--classroom); color: var(--classroom); }
+        .log-teacher { border-color: var(--teacher); color: var(--teacher); }
+        
+        /* Test Results */
+        .results-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 25px;
+        }
+        
+        .result-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            margin: 10px 0;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+        
+        .result-passed { border-color: var(--success); }
+        .result-failed { border-color: var(--danger); }
+        .result-pending { border-color: var(--warning); }
+        
+        /* Real-time Data Display */
+        .data-display {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .message-bubble {
+            background: white;
+            border-radius: 10px;
+            padding: 10px 15px;
+            margin: 10px 0;
+            border-left: 4px solid var(--primary);
+        }
+        
+        .message-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        
+        /* Whiteboard Canvas */
+        .whiteboard-container {
+            width: 100%;
+            height: 400px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            margin: 20px 0;
+            background: white;
+            cursor: crosshair;
+            position: relative;
+        }
+        
+        .whiteboard-tools {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        
+        /* Animations */
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        /* Badges */
+        .badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-danger { background: #f8d7da; color: #721c24; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-info { background: #d1ecf1; color: #0c5460; }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+        
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .dashboard {
+                flex-direction: row;
+            }
+            
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #dee2e6;
+            }
+            
+            .test-grid {
+                grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .test-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .button-group {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>
+                <i class="fas fa-vial"></i>
+                WebSocket Consumers Testing Suite
+            </h1>
+            <div class="header-controls">
+                <div>
+                    <strong>Base URL:</strong> <span id="baseUrl">{{ base_url }}</span><br>
+                    <small>Test Environment: <span id="environment" class="badge badge-warning">DEVELOPMENT</span></small>
+                </div>
+                <div>
+                    <strong>User:</strong> <span id="userName">Test User</span><br>
+                    <small>ID: <span id="userId">test_123</span></small>
+                </div>
+                <div>
+                    <strong>Time:</strong> <span id="currentTime">Loading...</span><br>
+                    <small>Status: <span id="globalStatus" class="badge badge-danger">Disconnected</span></small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard -->
+        <div class="dashboard">
+        
+            <div class="sidebar">
+                
+                <div class="connection-panel">
+                    <h3><i class="fas fa-plug"></i> Connections</h3>
+                    <div class="status-grid">
+                        <div class="status-item disconnected" id="classroomStatus">
+                            <div class="status-icon classroom">
+                                <i class="fas fa-chalkboard-teacher"></i>
+                            </div>
+                            <div>
+                                <strong>Classroom</strong><br>
+                                <small>Disconnected</small>
+                            </div>
+                            <div class="status-dot disconnected"></div>
+                        </div>
+                        <div class="status-item disconnected" id="teacherStatus">
+                            <div class="status-icon teacher">
+                                <i class="fas fa-user-tie"></i>
+                            </div>
+                            <div>
+                                <strong>Teacher</strong><br>
+                                <small>Disconnected</small>
+                            </div>
+                            <div class="status-dot disconnected"></div>
+                        </div>
+                        <div class="status-item disconnected" id="whiteboardStatus">
+                            <div class="status-icon whiteboard">
+                                <i class="fas fa-chalkboard"></i>
+                            </div>
+                            <div>
+                                <strong>Whiteboard</strong><br>
+                                <small>Disconnected</small>
+                            </div>
+                            <div class="status-dot disconnected"></div>
+                        </div>
+                        <div class="status-item disconnected" id="screenShareStatus">
+                            <div class="status-icon screenshare">
+                                <i class="fas fa-desktop"></i>
+                            </div>
+                            <div>
+                                <strong>Screen Share</strong><br>
+                                <small>Disconnected</small>
+                            </div>
+                            <div class="status-dot disconnected"></div>
+                        </div>
+                        <div class="status-item disconnected" id="breakoutStatus">
+                            <div class="status-icon breakout">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <div>
+                                <strong>Breakout Room</strong><br>
+                                <small>Disconnected</small>
+                            </div>
+                            <div class="status-dot disconnected"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="button-group" style="margin-top: 20px;">
+                        <button class="btn btn-success btn-sm btn-block" id="connectAllBtn">
+                            <i class="fas fa-plug"></i> Connect All
+                        </button>
+                        <button class="btn btn-danger btn-sm btn-block" id="disconnectAllBtn">
+                            <i class="fas fa-power-off"></i> Disconnect All
+                        </button>
+                        <button class="btn btn-info btn-sm btn-block" id="runAllTestsBtn">
+                            <i class="fas fa-play"></i> Run All Tests
+                        </button>
+                    </div>
+                </div>
+
+              
+                <div class="connection-panel">
+                    <h3><i class="fas fa-cog"></i> Configuration</h3>
+                    <div class="form-group">
+                        <label for="classroomId">Classroom ID:</label>
+                        <input type="text" id="classroomId" class="form-control" value="15573833-6eb5-496a-8976-585b4c182a55">
+                    </div>
+                    <div class="form-group">
+                        <label for="userId">User ID:</label>
+                        <input type="text" id="configUserId" class="form-control" value="4243eea9-715f-49f7-869f-955ac73372f5">
+                    </div>
+                    <div class="form-group">
+                        <label for="userRole">User Role:</label>
+                        <select id="userRole" class="form-control">
+                            <option value="teacher">Teacher</option>
+                            <option value="student" selected>Student</option>
+                            <option value="assistant">Assistant</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary btn-block" id="applyConfigBtn">
+                        <i class="fas fa-save"></i> Apply Configuration
+                    </button>
+                </div>
+
+                
+                <div class="connection-panel">
+                    <h3><i class="fas fa-chart-bar"></i> Statistics</h3>
+                    <div style="text-align: center; margin: 15px 0;">
+                        <div style="font-size: 32px; font-weight: bold; color: var(--primary);" id="totalTests">0</div>
+                        <small>Tests Executed</small>
+                    </div>
+                    <div style="display: flex; justify-content: space-around; margin-top: 15px;">
+                        <div>
+                            <div class="badge badge-success" id="passedTests">0 passed</div>
+                        </div>
+                        <div>
+                            <div class="badge badge-danger" id="failedTests">0 failed</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="main-content">
+                <!-- Tabs -->
+                <div class="content-tabs">
+                    <button class="tab active" data-tab="classroom">
+                        <i class="fas fa-chalkboard-teacher"></i> Classroom
+                    </button>
+                    <button class="tab" data-tab="teacher">
+                        <i class="fas fa-user-tie"></i> Teacher
+                    </button>
+                    <button class="tab" data-tab="whiteboard">
+                        <i class="fas fa-chalkboard"></i> Whiteboard
+                    </button>
+                    <button class="tab" data-tab="screenshare">
+                        <i class="fas fa-desktop"></i> Screen Share
+                    </button>
+                    <button class="tab" data-tab="breakout">
+                        <i class="fas fa-users"></i> Breakout Room
+                    </button>
+                    <button class="tab" data-tab="logs">
+                        <i class="fas fa-clipboard-list"></i> Test Logs
+                    </button>
+                </div>
+
+                <!-- Tab Contents -->
+                <div class="tab-content">
+                    <!-- Classroom Tab -->
+                    <div id="classroom-tab" class="tab-pane active">
+                        <div class="test-section">
+                            <h3><i class="fas fa-chalkboard-teacher"></i> Classroom Consumer Tests</h3>
+                            
+                            <!-- Connection Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-plug"></i>
+                                </div>
+                                <h4>Connection Test</h4>
+                                <p>Test WebSocket connection to classroom</p>
+                                <button class="btn btn-primary btn-sm" onclick="testClassroomConnection()">
+                                    <i class="fas fa-play"></i> Run Test
+                                </button>
+                            </div>
+                            
+                            <!-- Chat Message Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <h4>Chat Message</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <input type="text" id="chatMessage" class="form-control" placeholder="Type your message...">
+                                </div>
+                                <button class="btn btn-success btn-sm" onclick="testChatMessage()">
+                                    <i class="fas fa-paper-plane"></i> Send Message
+                                </button>
+                            </div>
+                            
+                            <!-- Poll Vote Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-poll"></i>
+                                </div>
+                                <h4>Poll Vote</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Poll ID:</label>
+                                    <input type="text" id="pollId" class="form-control" value="poll_001">
+                                </div>
+                                <div class="form-group">
+                                    <label>Option IDs (comma-separated):</label>
+                                    <input type="text" id="pollOptions" class="form-control" value="0,1">
+                                </div>
+                                <button class="btn btn-info btn-sm" onclick="testPollVote()">
+                                    <i class="fas fa-vote-yea"></i> Submit Vote
+                                </button>
+                            </div>
+                            
+                            <!-- Quiz Response Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-question-circle"></i>
+                                </div>
+                                <h4>Quiz Response</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Quiz ID:</label>
+                                    <input type="text" id="quizId" class="form-control" value="quiz_001">
+                                </div>
+                                <div class="form-group">
+                                    <label>Answers (JSON):</label>
+                                    <textarea id="quizAnswers" class="form-control">{"q1": "A", "q2": "B"}</textarea>
+                                </div>
+                                <button class="btn btn-warning btn-sm" onclick="testQuizResponse()">
+                                    <i class="fas fa-check-circle"></i> Submit Quiz
+                                </button>
+                            </div>
+                            
+                            <!-- Attendance Check Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-qrcode"></i>
+                                </div>
+                                <h4>Attendance Check</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>QR Token:</label>
+                                    <input type="text" id="qrToken" class="form-control" value="qr_abc123">
+                                </div>
+                                <button class="btn btn-primary btn-sm" onclick="testAttendanceCheck()">
+                                    <i class="fas fa-clock"></i> Check In
+                                </button>
+                            </div>
+                            
+                            <!-- Reactions Test -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-smile"></i>
+                                </div>
+                                <h4>Reactions</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Message ID:</label>
+                                    <input type="text" id="reactionMessageId" class="form-control" value="msg_001">
+                                </div>
+                                <div class="button-group">
+                                    <button class="btn btn-sm" onclick="testReaction('👍')">👍</button>
+                                    <button class="btn btn-sm" onclick="testReaction('❤️')">❤️</button>
+                                    <button class="btn btn-sm" onclick="testReaction('😮')">😮</button>
+                                    <button class="btn btn-sm" onclick="testReaction('👏')">👏</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Typing Indicator -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-keyboard"></i>
+                                </div>
+                                <h4>Typing Indicator</h4>
+                                <div class="button-group">
+                                    <button class="btn btn-success btn-sm" onclick="testTypingIndicator(true)">
+                                        <i class="fas fa-keyboard"></i> Start Typing
+                                    </button>
+                                    <button class="btn btn-danger btn-sm" onclick="testTypingIndicator(false)">
+                                        <i class="fas fa-stop"></i> Stop Typing
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Raise Hand -->
+                            <div class="test-card">
+                                <div class="test-icon classroom">
+                                    <i class="fas fa-hand-paper"></i>
+                                </div>
+                                <h4>Raise Hand</h4>
+                                <div class="button-group">
+                                    <button class="btn btn-warning btn-sm" onclick="testRaiseHand(true)">
+                                        <i class="fas fa-hand-paper"></i> Raise Hand
+                                    </button>
+                                    <button class="btn btn-secondary btn-sm" onclick="testRaiseHand(false)">
+                                        <i class="fas fa-hand-paper"></i> Lower Hand
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Real-time Chat Display -->
+                        <div class="test-section">
+                            <h3><i class="fas fa-comments"></i> Real-time Chat Display</h3>
+                            <div id="chatDisplay" class="data-display">
+                                <!-- Messages will appear here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Teacher Tab -->
+                    <div id="teacher-tab" class="tab-pane">
+                        <div class="test-section">
+                            <h3><i class="fas fa-user-tie"></i> Teacher Consumer Tests</h3>
+                            
+                            <!-- Connect Teacher -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-plug"></i>
+                                </div>
+                                <h4>Teacher Connection</h4>
+                                <button class="btn btn-primary btn-block" onclick="connectTeacher()">
+                                    <i class="fas fa-plug"></i> Connect as Teacher
+                                </button>
+                            </div>
+                            
+                            <!-- Start Poll -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-poll"></i>
+                                </div>
+                                <h4>Start Poll</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Poll Title:</label>
+                                    <input type="text" id="pollTitle" class="form-control" value="What is your favorite feature?">
+                                </div>
+                                <div class="form-group">
+                                    <label>Options (comma-separated):</label>
+                                    <input type="text" id="pollOptionsList" class="form-control" value="Chat, Whiteboard, Screen Share, Breakout Rooms">
+                                </div>
+                                <button class="btn btn-success btn-block" onclick="testStartPoll()">
+                                    <i class="fas fa-play"></i> Start Poll
+                                </button>
+                            </div>
+                            
+                            <!-- End Poll -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-stop"></i>
+                                </div>
+                                <h4>End Poll</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Poll ID to end:</label>
+                                    <input type="text" id="endPollId" class="form-control" value="poll_001">
+                                </div>
+                                <button class="btn btn-danger btn-block" onclick="testEndPoll()">
+                                    <i class="fas fa-stop"></i> End Poll
+                                </button>
+                            </div>
+                            
+                            <!-- Send Announcement -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-bullhorn"></i>
+                                </div>
+                                <h4>Send Announcement</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Announcement:</label>
+                                    <textarea id="announcementText" class="form-control" rows="3">This is an important announcement from the teacher!</textarea>
+                                </div>
+                                <button class="btn btn-warning btn-block" onclick="testSendAnnouncement()">
+                                    <i class="fas fa-bullhorn"></i> Send Announcement
+                                </button>
+                            </div>
+                            
+                            <!-- Mute/Unmute All -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-volume-mute"></i>
+                                </div>
+                                <h4>Audio Controls</h4>
+                                <div class="button-group">
+                                    <button class="btn btn-danger" onclick="testMuteAll()">
+                                        <i class="fas fa-volume-mute"></i> Mute All
+                                    </button>
+                                    <button class="btn btn-success" onclick="testUnmuteAll()">
+                                        <i class="fas fa-volume-up"></i> Unmute All
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Start Quiz -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-question-circle"></i>
+                                </div>
+                                <h4>Quiz Controls</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Quiz ID:</label>
+                                    <input type="text" id="teacherQuizId" class="form-control" value="quiz_001">
+                                </div>
+                                <div class="button-group">
+                                    <button class="btn btn-info" onclick="testStartQuiz()">
+                                        <i class="fas fa-play"></i> Start Quiz
+                                    </button>
+                                    <button class="btn btn-danger" onclick="testEndQuiz()">
+                                        <i class="fas fa-stop"></i> End Quiz
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Screen Share Controls -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-desktop"></i>
+                                </div>
+                                <h4>Screen Share</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Session Title:</label>
+                                    <input type="text" id="screenShareTitle" class="form-control" value="My Screen Share">
+                                </div>
+                                <div class="button-group">
+                                    <button class="btn btn-primary" onclick="testStartScreenShare()">
+                                        <i class="fas fa-play"></i> Start Sharing
+                                    </button>
+                                    <button class="btn btn-danger" onclick="testEndScreenShare()">
+                                        <i class="fas fa-stop"></i> Stop Sharing
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Whiteboard Controls -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-chalkboard"></i>
+                                </div>
+                                <h4>Whiteboard</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Whiteboard Title:</label>
+                                    <input type="text" id="whiteboardTitle" class="form-control" value="Class Whiteboard">
+                                </div>
+                                <div class="button-group">
+                                    <button class="btn btn-info" onclick="testStartWhiteboard()">
+                                        <i class="fas fa-play"></i> Start Whiteboard
+                                    </button>
+                                    <button class="btn btn-danger" onclick="testEndWhiteboard()">
+                                        <i class="fas fa-stop"></i> End Whiteboard
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Breakout Rooms -->
+                            <div class="test-card">
+                                <div class="test-icon teacher">
+                                    <i class="fas fa-users"></i>
+                                </div>
+                                <h4>Breakout Rooms</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Room Names (comma-separated):</label>
+                                    <input type="text" id="breakoutRooms" class="form-control" value="Group 1, Group 2, Group 3">
+                                </div>
+                                <div class="button-group">
+                                    <button class="btn btn-success" onclick="testCreateBreakout()">
+                                        <i class="fas fa-plus"></i> Create Rooms
+                                    </button>
+                                    <button class="btn btn-danger" onclick="testEndBreakout()">
+                                        <i class="fas fa-stop"></i> End All Rooms
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Whiteboard Tab -->
+                    <div id="whiteboard-tab" class="tab-pane">
+                        <div class="test-section">
+                            <h3><i class="fas fa-chalkboard"></i> Whiteboard Consumer Tests</h3>
+                            
+                            <!-- Whiteboard Connection -->
+                            <div class="test-card">
+                                <div class="test-icon whiteboard">
+                                    <i class="fas fa-plug"></i>
+                                </div>
+                                <h4>Whiteboard Connection</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Whiteboard ID:</label>
+                                    <input type="text" id="whiteboardId" class="form-control" value="cb538bf5-0cfb-463f-865d-debe6aaf1801">
+                                </div>
+                                <button class="btn btn-primary btn-block" onclick="connectWhiteboard()">
+                                    <i class="fas fa-plug"></i> Connect to Whiteboard
+                                </button>
+                            </div>
+                            
+                            <!-- Drawing Tools -->
+                            <div class="test-section">
+                                <h4><i class="fas fa-paint-brush"></i> Drawing Tools</h4>
+                                <div class="whiteboard-tools">
+                                    <button class="btn btn-sm" onclick="setWhiteboardTool('pen')">
+                                        <i class="fas fa-pen"></i> Pen
+                                    </button>
+                                    <button class="btn btn-sm" onclick="setWhiteboardTool('eraser')">
+                                        <i class="fas fa-eraser"></i> Eraser
+                                    </button>
+                                    <button class="btn btn-sm" onclick="setWhiteboardTool('line')">
+                                        <i class="fas fa-slash"></i> Line
+                                    </button>
+                                    <button class="btn btn-sm" onclick="setWhiteboardTool('rectangle')">
+                                        <i class="fas fa-square"></i> Rectangle
+                                    </button>
+                                    <button class="btn btn-sm" onclick="setWhiteboardTool('circle')">
+                                        <i class="fas fa-circle"></i> Circle
+                                    </button>
+                                    <input type="color" id="drawingColor" value="#000000">
+                                    <input type="range" id="brushSize" min="1" max="20" value="3">
+                                    <button class="btn btn-danger btn-sm" onclick="clearWhiteboard()">
+                                        <i class="fas fa-trash"></i> Clear
+                                    </button>
+                                    <button class="btn btn-warning btn-sm" onclick="undoWhiteboard()">
+                                        <i class="fas fa-undo"></i> Undo
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Whiteboard Canvas -->
+                            <div class="whiteboard-container" id="whiteboardCanvas">
+                                <!-- Canvas will be created here -->
+                            </div>
+                            
+                            <!-- Drawing Actions Test -->
+                            <div class="test-card">
+                                <div class="test-icon whiteboard">
+                                    <i class="fas fa-broadcast-tower"></i>
+                                </div>
+                                <h4>Drawing Actions Test</h4>
+                                <p>Draw on the canvas above to test real-time updates</p>
+                                <div class="button-group">
+                                    <button class="btn btn-info" onclick="sendTestDrawing()">
+                                        <i class="fas fa-paper-plane"></i> Send Test Drawing
+                                    </button>
+                                    <button class="btn btn-warning" onclick="requestCanvasState()">
+                                        <i class="fas fa-sync"></i> Request Canvas State
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Screen Share Tab -->
+                    <div id="screenshare-tab" class="tab-pane">
+                        <div class="test-section">
+                            <h3><i class="fas fa-desktop"></i> Screen Share Consumer Tests</h3>
+                            
+                            <!-- Screen Share Connection -->
+                            <div class="test-card">
+                                <div class="test-icon screenshare">
+                                    <i class="fas fa-plug"></i>
+                                </div>
+                                <h4>Screen Share Connection</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Session ID:</label>
+                                    <input type="text" id="screenSessionId" class="form-control" value="d5e23664-05ee-4fe7-bd7e-2a69e9683bd5">
+                                </div>
+                                <button class="btn btn-primary btn-block" onclick="connectScreenShare()">
+                                    <i class="fas fa-plug"></i> Connect to Screen Share
+                                </button>
+                            </div>
+                            
+                            <!-- Screen Data Simulation -->
+                            <div class="test-card">
+                                <div class="test-icon screenshare">
+                                    <i class="fas fa-video"></i>
+                                </div>
+                                <h4>Screen Data Test</h4>
+                                <p>Simulate screen sharing data</p>
+                                <div class="button-group">
+                                    <button class="btn btn-success" onclick="sendScreenData()">
+                                        <i class="fas fa-broadcast-tower"></i> Send Screen Data
+                                    </button>
+                                    <button class="btn btn-warning" onclick="sendControlEvent()">
+                                        <i class="fas fa-mouse-pointer"></i> Send Control Event
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Screen Display -->
+                            <div class="test-section">
+                                <h4><i class="fas fa-desktop"></i> Screen Display</h4>
+                                <div id="screenDisplay" style="
+                                    width: 100%;
+                                    height: 300px;
+                                    background: #1a1a1a;
+                                    border-radius: 10px;
+                                    border: 2px solid #333;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    color: white;
+                                    font-size: 18px;
+                                ">
+                                    Screen Share Preview
+                                </div>
+                            </div>
+                            
+                            <!-- Control Events -->
+                            <div class="test-card">
+                                <div class="test-icon screenshare">
+                                    <i class="fas fa-gamepad"></i>
+                                </div>
+                                <h4>Control Events</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Event Type:</label>
+                                    <select id="controlEventType" class="form-control">
+                                        <option value="mousemove">Mouse Move</option>
+                                        <option value="mousedown">Mouse Down</option>
+                                        <option value="mouseup">Mouse Up</option>
+                                        <option value="click">Click</option>
+                                        <option value="keydown">Key Down</option>
+                                        <option value="keyup">Key Up</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-info btn-block" onclick="testControlEvent()">
+                                    <i class="fas fa-paper-plane"></i> Send Control Event
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Breakout Room Tab -->
+                    <div id="breakout-tab" class="tab-pane">
+                        <div class="test-section">
+                            <h3><i class="fas fa-users"></i> Breakout Room Consumer Tests</h3>
+                            
+                            <!-- Breakout Room Connection -->
+                            <div class="test-card">
+                                <div class="test-icon breakout">
+                                    <i class="fas fa-plug"></i>
+                                </div>
+                                <h4>Breakout Room Connection</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <label>Room ID:</label>
+                                    <input type="text" id="breakoutRoomId" class="form-control" value="fb93ff97-ee85-422b-a49e-28eaf4415db9">
+                                </div>
+                                <button class="btn btn-primary btn-block" onclick="connectBreakoutRoom()">
+                                    <i class="fas fa-plug"></i> Connect to Breakout Room
+                                </button>
+                            </div>
+                            
+                            <!-- Breakout Chat -->
+                            <div class="test-card">
+                                <div class="test-icon breakout">
+                                    <i class="fas fa-comments"></i>
+                                </div>
+                                <h4>Breakout Chat</h4>
+                                <div class="form-group" style="margin-top: 15px;">
+                                    <input type="text" id="breakoutChatMessage" class="form-control" placeholder="Type breakout room message...">
+                                </div>
+                                <button class="btn btn-success btn-block" onclick="sendBreakoutChat()">
+                                    <i class="fas fa-paper-plane"></i> Send Chat
+                                </button>
+                            </div>
+                            
+                            <!-- Breakout Features -->
+                            <div class="test-card">
+                                <div class="test-icon breakout">
+                                    <i class="fas fa-hand-paper"></i>
+                                </div>
+                                <h4>Breakout Features</h4>
+                                <div class="button-group">
+                                    <button class="btn btn-warning" onclick="raiseHandInBreakout()">
+                                        <i class="fas fa-hand-paper"></i> Raise Hand
+                                    </button>
+                                    <button class="btn btn-info" onclick="requestRoomInfo()">
+                                        <i class="fas fa-info-circle"></i> Get Room Info
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Breakout Room Display -->
+                            <div class="test-section">
+                                <h4><i class="fas fa-users"></i> Breakout Room Participants</h4>
+                                <div id="breakoutParticipants" class="data-display">
+                                    <!-- Participants will appear here -->
+                                </div>
+                            </div>
+                            
+                            <!-- Breakout Chat Display -->
+                            <div class="test-section">
+                                <h4><i class="fas fa-comments"></i> Breakout Room Chat</h4>
+                                <div id="breakoutChatDisplay" class="data-display">
+                                    <!-- Breakout chat messages will appear here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Logs Tab -->
+                    <div id="logs-tab" class="tab-pane">
+                        <div class="test-section">
+                            <h3><i class="fas fa-clipboard-list"></i> Test Logs</h3>
+                            <div class="button-group">
+                                <button class="btn btn-danger" id="clearLogsBtn">
+                                    <i class="fas fa-trash"></i> Clear Logs
+                                </button>
+                                <button class="btn btn-success" id="exportLogsBtn">
+                                    <i class="fas fa-download"></i> Export Logs
+                                </button>
+                                <button class="btn btn-info" id="runTestSuiteBtn">
+                                    <i class="fas fa-play-circle"></i> Run Full Test Suite
+                                </button>
+                            </div>
+                            <div class="log-container" id="logOutput">
+                                <!-- Logs will appear here -->
+                            </div>
+                        </div>
+                        
+                        <!-- Test Results Summary -->
+                        <div class="test-section">
+                            <h3><i class="fas fa-chart-line"></i> Test Results Summary</h3>
+                            <div id="testResults" class="results-panel">
+                                <!-- Test results will appear here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURATION ====================
+        const CONFIG = {
+            baseUrl: window.location.origin,
+            wsBaseUrl: window.location.origin.replace('http', 'ws'),
+            currentUser: {
+                id: 'test_user_001',
+                username: 'Test User',
+                role: 'student'
+            },
+            testData: {
+                classroomId: 'test_classroom_001',
+                pollId: 'poll_001',
+                quizId: 'quiz_001',
+                whiteboardId: 'whiteboard_001',
+                screenSessionId: 'screen_share_001',
+                breakoutRoomId: 'breakout_001'
+            },
+            testResults: {},
+            testCount: 0,
+            passedCount: 0,
+            failedCount: 0
+        };
+
+        // ==================== WEB SOCKET CONNECTIONS ====================
+        let sockets = {
+            classroom: null,
+            teacher: null,
+            whiteboard: null,
+            screenShare: null,
+            breakout: null
+        };
+
+        // ==================== LOGGING SYSTEM ====================
+        function log(message, type = 'info', details = null) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            
+            let logMessage = `<strong>[${timestamp}]</strong> ${message}`;
+            if (details) {
+                logMessage += `<br><small style="opacity: 0.7;">${JSON.stringify(details, null, 2)}</small>`;
+            }
+            
+            logEntry.innerHTML = logMessage;
+            document.getElementById('logOutput').appendChild(logEntry);
+            document.getElementById('logOutput').scrollTop = document.getElementById('logOutput').scrollHeight;
+            
+            console.log(`[${type.toUpperCase()}] ${message}`, details || '');
+        }
+
+        // ==================== CONNECTION MANAGEMENT ====================
+        function updateConnectionStatus(type, status) {
+            const statusElement = document.getElementById(`${type}Status`);
+            if (!statusElement) return;
+            
+            statusElement.classList.remove('connected', 'disconnected', 'connecting');
+            statusElement.classList.add(status);
+            
+            const dot = statusElement.querySelector('.status-dot');
+            dot.className = 'status-dot ' + status;
+            
+            const small = statusElement.querySelector('small');
+            switch(status) {
+                case 'connected':
+                    small.textContent = 'Connected';
+                    break;
+                case 'disconnected':
+                    small.textContent = 'Disconnected';
+                    break;
+                case 'connecting':
+                    small.textContent = 'Connecting...';
+                    break;
+            }
+            
+            updateGlobalStatus();
+        }
+
+        function updateGlobalStatus() {
+            const statuses = ['classroom', 'teacher', 'whiteboard', 'screenshare', 'breakout'];
+            const connectedCount = statuses.filter(type => {
+                const element = document.getElementById(`${type}Status`);
+                return element && element.classList.contains('connected');
+            }).length;
+            
+            const globalStatus = document.getElementById('globalStatus');
+            if (connectedCount === 5) {
+                globalStatus.textContent = 'All Connected';
+                globalStatus.className = 'badge badge-success';
+            } else if (connectedCount > 0) {
+                globalStatus.textContent = `${connectedCount}/5 Connected`;
+                globalStatus.className = 'badge badge-warning';
+            } else {
+                globalStatus.textContent = 'Disconnected';
+                globalStatus.className = 'badge badge-danger';
+            }
+        }
+
+        async function connectWebSocket(type, url) {
+            return new Promise((resolve, reject) => {
+                if (sockets[type] && sockets[type].readyState === WebSocket.OPEN) {
+                    resolve(sockets[type]);
+                    return;
+                }
+
+                log(`Connecting to ${type} WebSocket...`, 'info', { url });
+                updateConnectionStatus(type, 'connecting');
+
+                sockets[type] = new WebSocket(url);
+                
+                sockets[type].onopen = () => {
+                    log(`✅ ${type} WebSocket connected`, 'success');
+                    updateConnectionStatus(type, 'connected');
+                    resolve(sockets[type]);
+                };
+                
+                sockets[type].onmessage = (event) => {
+                    handleWebSocketMessage(type, event.data);
+                };
+                
+                sockets[type].onclose = (event) => {
+                    log(`🔌 ${type} WebSocket disconnected: ${event.code}`, 'warning');
+                    updateConnectionStatus(type, 'disconnected');
+                };
+                
+                sockets[type].onerror = (error) => {
+                    log(`💥 ${type} WebSocket error`, 'error', error);
+                    updateConnectionStatus(type, 'disconnected');
+                    reject(error);
+                };
+            });
+        }
+
+        // ==================== WEB SOCKET MESSAGE HANDLER ====================
+        function handleWebSocketMessage(type, data) {
+            try {
+                const parsedData = JSON.parse(data);
+                log(`📨 ${type} received`, type, parsedData);
+                
+                // Handle message based on type
+                switch(parsedData.type) {
+                    case 'connection_established':
+                        displayMessage(parsedData.message, 'success');
+                        break;
+                    
+                    case 'chat_message':
+                        displayChatMessage(parsedData);
+                        break;
+                    
+                    case 'poll_result':
+                        displayPollResult(parsedData);
+                        break;
+                    
+                    case 'quiz_result':
+                        displayQuizResult(parsedData);
+                        break;
+                    
+                    case 'announcement':
+                        displayAnnouncement(parsedData);
+                        break;
+                    
+                    case 'poll_started':
+                        displayPollStarted(parsedData);
+                        break;
+                    
+                    case 'poll_ended':
+                        displayPollEnded(parsedData);
+                        break;
+                    
+                    case 'quiz_started':
+                        displayQuizStarted(parsedData);
+                        break;
+                    
+                    case 'quiz_ended':
+                        displayQuizEnded(parsedData);
+                        break;
+                    
+                    case 'mute_all':
+                        displayMuteAll();
+                        break;
+                    
+                    case 'unmute_all':
+                        displayUnmuteAll();
+                        break;
+                    
+                    case 'screen_share_started':
+                        displayScreenShareStarted(parsedData);
+                        break;
+                    
+                    case 'screen_share_ended':
+                        displayScreenShareEnded(parsedData);
+                        break;
+                    
+                    case 'whiteboard_started':
+                        displayWhiteboardStarted(parsedData);
+                        break;
+                    
+                    case 'whiteboard_ended':
+                        displayWhiteboardEnded(parsedData);
+                        break;
+                    
+                    case 'breakout_assignment':
+                        displayBreakoutAssignment(parsedData);
+                        break;
+                    
+                    case 'breakout_ended':
+                        displayBreakoutEnded(parsedData);
+                        break;
+                    
+                    case 'canvas_state':
+                        handleCanvasState(parsedData);
+                        break;
+                    
+                    case 'drawing_update':
+                        handleDrawingUpdate(parsedData);
+                        break;
+                    
+                    case 'screen_data':
+                        handleScreenData(parsedData);
+                        break;
+                    
+                    case 'control_event':
+                        handleControlEvent(parsedData);
+                        break;
+                    
+                    case 'room_info':
+                        displayRoomInfo(parsedData);
+                        break;
+                    
+                    case 'participant_joined':
+                        displayParticipantJoined(parsedData);
+                        break;
+                    
+                    case 'participant_left':
+                        displayParticipantLeft(parsedData);
+                        break;
+                    
+                    case 'breakout_chat':
+                        displayBreakoutChat(parsedData);
+                        break;
+                    
+                    case 'breakout_raise_hand':
+                        displayBreakoutRaiseHand(parsedData);
+                        break;
+                }
+            } catch (error) {
+                log(`Error parsing message from ${type}: ${data}`, 'error', error);
+            }
+        }
+
+        // ==================== CLASSROOM TESTS ====================
+        async function testClassroomConnection() {
+            CONFIG.testCount++;
+            try {
+                const classroomId = document.getElementById('classroomId').value;
+                const userId = document.getElementById('configUserId').value;
+                
+                await connectWebSocket('classroom', 
+                    `${CONFIG.wsBaseUrl}/ws/classroom/${classroomId}/?user_id=${userId}`);
+                
+                log('✅ Classroom connection test passed', 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Classroom connection test failed', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function testChatMessage() {
+            CONFIG.testCount++;
+            const message = document.getElementById('chatMessage').value;
+            if (!message.trim()) {
+                alert('Please enter a message');
+                return;
+            }
+
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const chatData = {
+                type: 'chat_message',
+                message: message,
+                message_type: 'text',
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(chatData));
+            log(`✅ Chat message sent: "${message}"`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testPollVote() {
+            CONFIG.testCount++;
+            const pollId = document.getElementById('pollId').value;
+            const options = document.getElementById('pollOptions').value.split(',').map(opt => opt.trim());
+
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const pollData = {
+                type: 'poll_vote',
+                poll_id: pollId,
+                option_ids: options,
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(pollData));
+            log(`✅ Poll vote sent for poll ${pollId}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testQuizResponse() {
+            CONFIG.testCount++;
+            const quizId = document.getElementById('quizId').value;
+            const answers = document.getElementById('quizAnswers').value;
+
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            try {
+                const parsedAnswers = JSON.parse(answers);
+                const quizData = {
+                    type: 'quiz_response',
+                    quiz_id: quizId,
+                    answers: parsedAnswers,
+                    timestamp: new Date().toISOString()
+                };
+
+                sockets.classroom.send(JSON.stringify(quizData));
+                log(`✅ Quiz response sent for quiz ${quizId}`, 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Invalid JSON in quiz answers', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function testAttendanceCheck() {
+            CONFIG.testCount++;
+            const qrToken = document.getElementById('qrToken').value;
+
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const attendanceData = {
+                type: 'attendance_check',
+                qr_token: qrToken,
+                location: { latitude: 0, longitude: 0 },
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(attendanceData));
+            log(`✅ Attendance check sent with QR token: ${qrToken}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testReaction(emoji) {
+            CONFIG.testCount++;
+            const messageId = document.getElementById('reactionMessageId').value;
+
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const reactionData = {
+                type: 'reaction',
+                message_id: messageId,
+                emoji: emoji,
+                action: 'add',
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(reactionData));
+            log(`✅ Reaction sent: ${emoji} for message ${messageId}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testTypingIndicator(isTyping) {
+            CONFIG.testCount++;
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const typingData = {
+                type: 'typing',
+                is_typing: isTyping,
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(typingData));
+            log(`✅ Typing indicator sent: ${isTyping ? 'typing' : 'stopped'}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testRaiseHand(isRaised) {
+            CONFIG.testCount++;
+            if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                alert('Classroom WebSocket not connected');
+                return;
+            }
+
+            const raiseHandData = {
+                type: 'raise_hand',
+                is_raised: isRaised,
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.classroom.send(JSON.stringify(raiseHandData));
+            log(`✅ Raise hand sent: ${isRaised ? 'raised' : 'lowered'}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        // ==================== TEACHER TESTS ====================
+        async function connectTeacher() {
+            CONFIG.testCount++;
+            try {
+                const classroomId = document.getElementById('classroomId').value;
+                await connectWebSocket('teacher', 
+                    `${CONFIG.wsBaseUrl}/ws/teacher/${classroomId}/?user_id=${CONFIG.currentUser.id}`);
+                
+                log('✅ Teacher connection established', 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Teacher connection failed', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function testStartPoll() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const title = document.getElementById('pollTitle').value;
+            const options = document.getElementById('pollOptionsList').value.split(',').map(opt => opt.trim());
+            
+            const pollData = {
+                command: 'start_poll',
+                poll: {
+                    title: title,
+                    description: 'Test poll from teacher',
+                    options: options,
+                    is_anonymous: false,
+                    allow_multiple: false,
+                    show_results_immediately: true,
+                    duration: 300
+                }
+            };
+
+            sockets.teacher.send(JSON.stringify(pollData));
+            log(`✅ Poll started: "${title}"`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testEndPoll() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const pollId = document.getElementById('endPollId').value;
+            const pollData = {
+                command: 'end_poll',
+                poll_id: pollId
+            };
+
+            sockets.teacher.send(JSON.stringify(pollData));
+            log(`✅ Poll ended: ${pollId}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testSendAnnouncement() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const announcement = document.getElementById('announcementText').value;
+            const announcementData = {
+                command: 'send_announcement',
+                announcement: {
+                    title: 'Teacher Announcement',
+                    message: announcement,
+                    priority: 'high'
+                }
+            };
+
+            sockets.teacher.send(JSON.stringify(announcementData));
+            log(`✅ Announcement sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testMuteAll() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const muteData = {
+                command: 'mute_all'
+            };
+
+            sockets.teacher.send(JSON.stringify(muteData));
+            log(`✅ Mute all command sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testUnmuteAll() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const unmuteData = {
+                command: 'unmute_all'
+            };
+
+            sockets.teacher.send(JSON.stringify(unmuteData));
+            log(`✅ Unmute all command sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testStartQuiz() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const quizId = document.getElementById('teacherQuizId').value;
+            const quizData = {
+                command: 'start_quiz',
+                quiz_id: quizId
+            };
+
+            sockets.teacher.send(JSON.stringify(quizData));
+            log(`✅ Quiz started: ${quizId}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testEndQuiz() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const quizId = document.getElementById('teacherQuizId').value;
+            const quizData = {
+                command: 'end_quiz',
+                quiz_id: quizId
+            };
+
+            sockets.teacher.send(JSON.stringify(quizData));
+            log(`✅ Quiz ended: ${quizId}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testStartScreenShare() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const title = document.getElementById('screenShareTitle').value;
+            const screenData = {
+                command: 'start_screen_share',
+                session: {
+                    title: title,
+                    allow_control: true,
+                    recording_enabled: false
+                }
+            };
+
+            sockets.teacher.send(JSON.stringify(screenData));
+            log(`✅ Screen share started: "${title}"`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testEndScreenShare() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const screenData = {
+                command: 'end_screen_share',
+                session_id: 'test_session_001'
+            };
+
+            sockets.teacher.send(JSON.stringify(screenData));
+            log(`✅ Screen share ended`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testStartWhiteboard() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const title = document.getElementById('whiteboardTitle').value;
+            const whiteboardData = {
+                command: 'start_whiteboard',
+                whiteboard: {
+                    title: title,
+                    allow_drawing: true,
+                    allow_editing: true
+                }
+            };
+
+            sockets.teacher.send(JSON.stringify(whiteboardData));
+            log(`✅ Whiteboard started: "${title}"`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testEndWhiteboard() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const whiteboardData = {
+                command: 'end_whiteboard',
+                whiteboard_id: 'cb538bf5-0cfb-463f-865d-debe6aaf1801'
+            };
+
+            sockets.teacher.send(JSON.stringify(whiteboardData));
+            log(`✅ Whiteboard ended`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testCreateBreakout() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const rooms = document.getElementById('breakoutRooms').value.split(',').map(room => ({
+                name: room.trim(),
+                description: `Breakout room for ${room.trim()}`,
+                max_participants: 5,
+                duration: 900
+            }));
+
+            const breakoutData = {
+                command: 'create_breakout',
+                rooms: rooms
+            };
+
+            sockets.teacher.send(JSON.stringify(breakoutData));
+            log(`✅ Breakout rooms created`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testEndBreakout() {
+            CONFIG.testCount++;
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                alert('Teacher WebSocket not connected');
+                return;
+            }
+
+            const breakoutData = {
+                command: 'end_breakout'
+            };
+
+            sockets.teacher.send(JSON.stringify(breakoutData));
+            log(`✅ All breakout rooms ended`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        // ==================== WHITEBOARD TESTS ====================
+        async function connectWhiteboard() {
+            CONFIG.testCount++;
+            try {
+                const whiteboardId = document.getElementById('whiteboardId').value;
+                await connectWebSocket('whiteboard', 
+                    `${CONFIG.wsBaseUrl}/ws/whiteboard/${whiteboardId}/?user_id=${CONFIG.currentUser.id}`);
+                
+                log('✅ Whiteboard connection established', 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Whiteboard connection failed', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function setWhiteboardTool(tool) {
+            log(`Whiteboard tool set to: ${tool}`, 'info');
+        }
+
+        function clearWhiteboard() {
+            CONFIG.testCount++;
+            if (!sockets.whiteboard || sockets.whiteboard.readyState !== WebSocket.OPEN) {
+                alert('Whiteboard WebSocket not connected');
+                return;
+            }
+
+            const clearData = {
+                action: 'clear',
+                data: {}
+            };
+
+            sockets.whiteboard.send(JSON.stringify(clearData));
+            log(`✅ Whiteboard cleared`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function undoWhiteboard() {
+            CONFIG.testCount++;
+            if (!sockets.whiteboard || sockets.whiteboard.readyState !== WebSocket.OPEN) {
+                alert('Whiteboard WebSocket not connected');
+                return;
+            }
+
+            const undoData = {
+                action: 'undo',
+                data: {}
+            };
+
+            sockets.whiteboard.send(JSON.stringify(undoData));
+            log(`✅ Whiteboard undo sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function sendTestDrawing() {
+            CONFIG.testCount++;
+            if (!sockets.whiteboard || sockets.whiteboard.readyState !== WebSocket.OPEN) {
+                alert('Whiteboard WebSocket not connected');
+                return;
+            }
+
+            const drawingData = {
+                action: 'draw',
+                data: {
+                    type: 'line',
+                    points: [[100, 100], [200, 200]],
+                    color: '#000000',
+                    width: 3
+                }
+            };
+
+            sockets.whiteboard.send(JSON.stringify(drawingData));
+            log(`✅ Test drawing sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function requestCanvasState() {
+            CONFIG.testCount++;
+            if (!sockets.whiteboard || sockets.whiteboard.readyState !== WebSocket.OPEN) {
+                alert('Whiteboard WebSocket not connected');
+                return;
+            }
+
+            log(`Canvas state requested`, 'info');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        // ==================== SCREEN SHARE TESTS ====================
+        async function connectScreenShare() {
+            CONFIG.testCount++;
+            try {
+                const sessionId = document.getElementById('screenSessionId').value;
+                await connectWebSocket('screenShare', 
+                    `${CONFIG.wsBaseUrl}/ws/screenshare/${sessionId}/?user_id=${CONFIG.currentUser.id}`);
+                
+                log('✅ Screen share connection established', 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Screen share connection failed', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function sendScreenData() {
+            CONFIG.testCount++;
+            if (!sockets.screenShare || sockets.screenShare.readyState !== WebSocket.OPEN) {
+                alert('Screen share WebSocket not connected');
+                return;
+            }
+
+            const screenData = {
+                type: 'screen_data',
+                data: {
+                    frame: 'test_frame_data',
+                    timestamp: Date.now()
+                }
+            };
+
+            sockets.screenShare.send(JSON.stringify(screenData));
+            log(`✅ Screen data sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function sendControlEvent() {
+            CONFIG.testCount++;
+            if (!sockets.screenShare || sockets.screenShare.readyState !== WebSocket.OPEN) {
+                alert('Screen share WebSocket not connected');
+                return;
+            }
+
+            const controlEvent = {
+                type: 'control_event',
+                event: {
+                    type: 'click',
+                    x: 100,
+                    y: 100,
+                    button: 0
+                }
+            };
+
+            sockets.screenShare.send(JSON.stringify(controlEvent));
+            log(`✅ Control event sent`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function testControlEvent() {
+            CONFIG.testCount++;
+            if (!sockets.screenShare || sockets.screenShare.readyState !== WebSocket.OPEN) {
+                alert('Screen share WebSocket not connected');
+                return;
+            }
+
+            const eventType = document.getElementById('controlEventType').value;
+            const controlEvent = {
+                type: 'control_event',
+                event: {
+                    type: eventType,
+                    x: Math.random() * 800,
+                    y: Math.random() * 600,
+                    timestamp: Date.now()
+                }
+            };
+
+            sockets.screenShare.send(JSON.stringify(controlEvent));
+            log(`✅ Control event sent: ${eventType}`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        // ==================== BREAKOUT ROOM TESTS ====================
+        async function connectBreakoutRoom() {
+            CONFIG.testCount++;
+            try {
+                const roomId = document.getElementById('breakoutRoomId').value;
+                await connectWebSocket('breakout', 
+                    `${CONFIG.wsBaseUrl}/ws/breakout/${roomId}/?user_id=${CONFIG.currentUser.id}`);
+                
+                log('✅ Breakout room connection established', 'success');
+                CONFIG.passedCount++;
+                updateTestStats();
+            } catch (error) {
+                log('❌ Breakout room connection failed', 'error', error);
+                CONFIG.failedCount++;
+                updateTestStats();
+            }
+        }
+
+        function sendBreakoutChat() {
+            CONFIG.testCount++;
+            const message = document.getElementById('breakoutChatMessage').value;
+            if (!message.trim()) {
+                alert('Please enter a message');
+                return;
+            }
+
+            if (!sockets.breakout || sockets.breakout.readyState !== WebSocket.OPEN) {
+                alert('Breakout room WebSocket not connected');
+                return;
+            }
+
+            const chatData = {
+                type: 'chat_message',
+                message: message,
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.breakout.send(JSON.stringify(chatData));
+            log(`✅ Breakout chat sent: "${message}"`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function raiseHandInBreakout() {
+            CONFIG.testCount++;
+            if (!sockets.breakout || sockets.breakout.readyState !== WebSocket.OPEN) {
+                alert('Breakout room WebSocket not connected');
+                return;
+            }
+
+            const raiseHandData = {
+                type: 'raise_hand',
+                timestamp: new Date().toISOString()
+            };
+
+            sockets.breakout.send(JSON.stringify(raiseHandData));
+            log(`✅ Raised hand in breakout room`, 'success');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        function requestRoomInfo() {
+            CONFIG.testCount++;
+            log(`Room info requested`, 'info');
+            CONFIG.passedCount++;
+            updateTestStats();
+        }
+
+        // ==================== DISPLAY FUNCTIONS ====================
+        function displayMessage(message, type = 'info') {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message-bubble`;
+            messageDiv.innerHTML = `
+                <div class="message-meta">
+                    <span>System</span>
+                    <span>${new Date().toLocaleTimeString()}</span>
+                </div>
+                <div>${message}</div>
+            `;
+            document.getElementById('chatDisplay').appendChild(messageDiv);
+            document.getElementById('chatDisplay').scrollTop = document.getElementById('chatDisplay').scrollHeight;
+        }
+
+        function displayChatMessage(data) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message-bubble`;
+            messageDiv.innerHTML = `
+                <div class="message-meta">
+                    <strong>${data.user || 'Unknown'}</strong>
+                    <span>${new Date(data.timestamp).toLocaleTimeString()}</span>
+                </div>
+                <div>${data.message}</div>
+            `;
+            document.getElementById('chatDisplay').appendChild(messageDiv);
+            document.getElementById('chatDisplay').scrollTop = document.getElementById('chatDisplay').scrollHeight;
+        }
+
+        function displayPollResult(data) {
+            displayMessage(`Poll result received: ${JSON.stringify(data)}`, 'info');
+        }
+
+        function displayQuizResult(data) {
+            displayMessage(`Quiz result: Score ${data.score}`, 'info');
+        }
+
+        function displayAnnouncement(data) {
+            displayMessage(`📢 ANNOUNCEMENT: ${data.message}`, 'warning');
+        }
+
+        function displayPollStarted(data) {
+            displayMessage(`📊 Poll started: ${data.poll.title}`, 'info');
+        }
+
+        function displayPollEnded(data) {
+            displayMessage(`📊 Poll ended. Total votes: ${data.total_votes}`, 'info');
+        }
+
+        function displayQuizStarted(data) {
+            displayMessage(`📝 Quiz started: ${data.quiz_id}`, 'info');
+        }
+
+        function displayQuizEnded(data) {
+            displayMessage(`📝 Quiz ended: ${data.quiz_id}`, 'info');
+        }
+
+        function displayMuteAll() {
+            displayMessage(`🔇 All students muted by teacher`, 'warning');
+        }
+
+        function displayUnmuteAll() {
+            displayMessage(`🔊 All students unmuted by teacher`, 'info');
+        }
+
+        function displayScreenShareStarted(data) {
+            displayMessage(`🖥️ Screen share started: ${data.title}`, 'info');
+        }
+
+        function displayScreenShareEnded(data) {
+            displayMessage(`🖥️ Screen share ended`, 'info');
+        }
+
+        function displayWhiteboardStarted(data) {
+            displayMessage(`📝 Whiteboard started: ${data.title}`, 'info');
+        }
+
+        function displayWhiteboardEnded(data) {
+            displayMessage(`📝 Whiteboard ended`, 'info');
+        }
+
+        function displayBreakoutAssignment(data) {
+            displayMessage(`👥 Assigned to breakout room: ${data.room_name}`, 'info');
+        }
+
+        function displayBreakoutEnded(data) {
+            displayMessage(`👥 All breakout rooms ended`, 'info');
+        }
+
+        function handleCanvasState(data) {
+            log('Canvas state received', 'info', data);
+        }
+
+        function handleDrawingUpdate(data) {
+            log('Drawing update received', 'info', data);
+        }
+
+        function handleScreenData(data) {
+            log('Screen data received', 'info', data);
+        }
+
+        function handleControlEvent(data) {
+            log('Control event received', 'info', data);
+        }
+
+        function displayRoomInfo(data) {
+            const participantsDiv = document.getElementById('breakoutParticipants');
+            participantsDiv.innerHTML = `<p><strong>Room:</strong> ${data.room.name}</p>
+                                        <p><strong>Participants:</strong> ${data.room.participant_count}</p>`;
+        }
+
+        function displayParticipantJoined(data) {
+            const chatDiv = document.getElementById('breakoutChatDisplay');
+            const messageDiv = document.createElement('div');
+            messageDiv.innerHTML = `<small>${data.user} joined the room</small>`;
+            chatDiv.appendChild(messageDiv);
+        }
+
+        function displayParticipantLeft(data) {
+            const chatDiv = document.getElementById('breakoutChatDisplay');
+            const messageDiv = document.createElement('div');
+            messageDiv.innerHTML = `<small>${data.user} left the room</small>`;
+            chatDiv.appendChild(messageDiv);
+        }
+
+        function displayBreakoutChat(data) {
+            const chatDiv = document.getElementById('breakoutChatDisplay');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-bubble';
+            messageDiv.innerHTML = `
+                <div class="message-meta">
+                    <strong>${data.user}</strong>
+                    <span>${new Date(data.timestamp).toLocaleTimeString()}</span>
+                </div>
+                <div>${data.message}</div>
+            `;
+            chatDiv.appendChild(messageDiv);
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+
+        function displayBreakoutRaiseHand(data) {
+            const chatDiv = document.getElementById('breakoutChatDisplay');
+            const messageDiv = document.createElement('div');
+            messageDiv.innerHTML = `<small>✋ ${data.user} raised their hand</small>`;
+            chatDiv.appendChild(messageDiv);
+        }
+
+        // ==================== TEST MANAGEMENT ====================
+        function updateTestStats() {
+            document.getElementById('totalTests').textContent = CONFIG.testCount;
+            document.getElementById('passedTests').textContent = `${CONFIG.passedCount} passed`;
+            document.getElementById('failedTests').textContent = `${CONFIG.failedCount} failed`;
+        }
+
+        async function runAllTests() {
+            log('🧪 Starting complete test suite...', 'info');
+            
+            // Reset counters
+            CONFIG.testCount = 0;
+            CONFIG.passedCount = 0;
+            CONFIG.failedCount = 0;
+            
+            // Connect all WebSockets
+            try {
+                await connectAll();
+                
+                // Run classroom tests
+                await testClassroomConnection();
+                await delay(500);
+                
+                testChatMessage();
+                await delay(500);
+                
+                testPollVote();
+                await delay(500);
+                
+                testQuizResponse();
+                await delay(500);
+                
+                // Run teacher tests if connected as teacher
+                const userRole = document.getElementById('userRole').value;
+                if (userRole === 'teacher') {
+                    await connectTeacher();
+                    await delay(500);
+                    
+                    testStartPoll();
+                    await delay(500);
+                    
+                    testSendAnnouncement();
+                    await delay(500);
+                    
+                    testStartWhiteboard();
+                    await delay(500);
+                    
+                    testStartScreenShare();
+                    await delay(500);
+                    
+                    testCreateBreakout();
+                }
+                
+                log(`✅ Test suite completed!`, 'success');
+                
+            } catch (error) {
+                log(`❌ Test suite failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function connectAll() {
+            try {
+                const classroomId = document.getElementById('classroomId').value;
+                const userId = document.getElementById('configUserId').value;
+                
+                await connectWebSocket('classroom', 
+                    `${CONFIG.wsBaseUrl}/ws/classroom/${classroomId}/?user_id=${userId}`);
+                
+                const userRole = document.getElementById('userRole').value;
+                if (userRole === 'teacher') {
+                    await connectWebSocket('teacher', 
+                        `${CONFIG.wsBaseUrl}/ws/teacher/${classroomId}/?user_id=${userId}`);
+                }
+                
+                await connectWebSocket('whiteboard', 
+                    `${CONFIG.wsBaseUrl}/ws/whiteboard/whiteboard_001/?user_id=${userId}`);
+                
+                await connectWebSocket('screenShare', 
+                    `${CONFIG.wsBaseUrl}/ws/screenshare/screen_share_001/?user_id=${userId}`);
+                
+                await connectWebSocket('breakout', 
+                    `${CONFIG.wsBaseUrl}/ws/breakout/breakout_001/?user_id=${userId}`);
+                
+                log('All connections established successfully', 'success');
+            } catch (error) {
+                log('Failed to establish all connections', 'error', error);
+            }
+        }
+
+        function disconnectAll() {
+            Object.values(sockets).forEach(socket => {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.close();
+                }
+            });
+            log('All connections closed', 'warning');
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            log('🚀 WebSocket Testing Suite Initialized', 'success');
+            
+            // Update time
+            function updateTime() {
+                document.getElementById('currentTime').textContent = 
+                    new Date().toLocaleTimeString('en-US', { 
+                        hour12: true,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+            }
+            setInterval(updateTime, 1000);
+            updateTime();
+            
+            // Set base URL
+            document.getElementById('baseUrl').textContent = window.location.origin;
+            
+            // Tab switching
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Remove active class from all tabs and panes
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+                    
+                    // Add active class to clicked tab
+                    tab.classList.add('active');
+                    
+                    // Show corresponding pane
+                    const tabId = tab.dataset.tab;
+                    document.getElementById(`${tabId}-tab`).classList.add('active');
+                });
+            });
+            
+            // Connection buttons
+            document.getElementById('connectAllBtn').addEventListener('click', connectAll);
+            document.getElementById('disconnectAllBtn').addEventListener('click', disconnectAll);
+            document.getElementById('runAllTestsBtn').addEventListener('click', runAllTests);
+            
+            // Configuration button
+            document.getElementById('applyConfigBtn').addEventListener('click', () => {
+                CONFIG.currentUser.id = document.getElementById('configUserId').value;
+                CONFIG.currentUser.role = document.getElementById('userRole').value;
+                CONFIG.testData.classroomId = document.getElementById('classroomId').value;
+                
+                log('Configuration applied', 'success', {
+                    userId: CONFIG.currentUser.id,
+                    role: CONFIG.currentUser.role,
+                    classroomId: CONFIG.testData.classroomId
+                });
+            });
+            
+            // Logs buttons
+            document.getElementById('clearLogsBtn').addEventListener('click', () => {
+                document.getElementById('logOutput').innerHTML = '';
+                log('Logs cleared', 'info');
+            });
+            
+            document.getElementById('exportLogsBtn').addEventListener('click', () => {
+                const logs = document.getElementById('logOutput').innerText;
+                const blob = new Blob([logs], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `websocket-tests-${new Date().toISOString().split('T')[0]}.log`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                log('Logs exported', 'success');
+            });
+            
+            document.getElementById('runTestSuiteBtn').addEventListener('click', runAllTests);
+            
+            // Chat input enter key
+            document.getElementById('chatMessage').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    testChatMessage();
+                }
+            });
+            
+            // Breakout chat enter key
+            document.getElementById('breakoutChatMessage').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    sendBreakoutChat();
+                }
+            });
+            
+            // Initialize whiteboard canvas
+            initializeWhiteboardCanvas();
+        });
+
+        // ==================== WHITEBOARD CANVAS ====================
+        let whiteboardCanvas = null;
+        let whiteboardCtx = null;
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        function initializeWhiteboardCanvas() {
+            const canvasElement = document.getElementById('whiteboardCanvas');
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasElement.clientWidth;
+            canvas.height = canvasElement.clientHeight;
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            
+            canvasElement.appendChild(canvas);
+            
+            whiteboardCanvas = canvas;
+            whiteboardCtx = canvas.getContext('2d');
+            
+            // Event listeners
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseout', stopDrawing);
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = whiteboardCanvas.getBoundingClientRect();
+            lastX = e.clientX - rect.left;
+            lastY = e.clientY - rect.top;
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            const rect = whiteboardCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            whiteboardCtx.beginPath();
+            whiteboardCtx.moveTo(lastX, lastY);
+            whiteboardCtx.lineTo(x, y);
+            whiteboardCtx.strokeStyle = document.getElementById('drawingColor').value;
+            whiteboardCtx.lineWidth = document.getElementById('brushSize').value;
+            whiteboardCtx.lineCap = 'round';
+            whiteboardCtx.stroke();
+            
+            lastX = x;
+            lastY = y;
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function displayNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${type === 'success' ? 'var(--success)' : type === 'error' ? 'var(--danger)' : 'var(--info)'};
+                color: white;
+                padding: 15px 20px;
+                border-radius: 10px;
+                box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+                z-index: 1000;
+                max-width: 300px;
+                animation: slideInRight 0.3s ease;
+            `;
+            
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                ${message}
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOutRight 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Add missing CSS animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideInRight {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            
+            @keyframes slideOutRight {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

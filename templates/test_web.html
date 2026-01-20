@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Features Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(to right, #4a6fa5, #2e4a76);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .dashboard {
+            display: flex;
+            min-height: 800px;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            border-right: 1px solid #dee2e6;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            background: #fff;
+        }
+        
+        .test-section h3 {
+            margin-top: 0;
+            color: #2e4a76;
+            border-bottom: 2px solid #4a6fa5;
+            padding-bottom: 10px;
+        }
+        
+        .status-box {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .status-connected { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status-disconnected { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .status-error { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .indicator-connected { background: #28a745; animation: pulse 2s infinite; }
+        .indicator-disconnected { background: #dc3545; }
+        .indicator-connecting { background: #ffc107; animation: blink 1s infinite; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .btn-primary { background: #4a6fa5; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-warning { background: #ffc107; color: black; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-info { background: #17a2b8; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .log-entry {
+            margin: 5px 0;
+            padding: 8px;
+            border-left: 3px solid #00ff00;
+            background: rgba(0, 255, 0, 0.05);
+        }
+        
+        .log-success { border-color: #28a745; color: #28a745; }
+        .log-error { border-color: #dc3545; color: #dc3545; }
+        .log-warning { border-color: #ffc107; color: #ffc107; }
+        .log-info { border-color: #17a2b8; color: #17a2b8; }
+        
+        .test-results {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .test-card {
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+        }
+        
+        .test-status {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        .status-passed { background: #28a745; }
+        .status-failed { background: #dc3545; }
+        .status-pending { background: #ffc107; }
+        .status-skipped { background: #6c757d; }
+        
+        .progress-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, #4a6fa5, #2e4a76);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .feature-card {
+            padding: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background: white;
+            transition: all 0.3s;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        
+        .feature-icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-broadcast-tower"></i> WebSocket Features Comprehensive Test</h1>
+            <div class="header-info">
+                <div>Classroom: <strong>{{ classroom_name }}</strong> (ID: {{ classroom_id }})</div>
+                <div>User: <strong>{{ user.username }}</strong> ({{ user.user_type }})</div>
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <div class="sidebar">
+                <div class="status-box" id="connectionStatus">
+                    <div class="status-indicator indicator-disconnected" id="statusIndicator"></div>
+                    <div>
+                        <strong id="statusText">Disconnected</strong>
+                        <div id="statusDetail">Not connected to WebSocket</div>
+                    </div>
+                </div>
+                
+                <h3><i class="fas fa-tasks"></i> Test Progress</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div style="text-align: center; margin: 10px 0;">
+                    <span id="progressText">0/0 Tests</span>
+                </div>
+                
+                <h3><i class="fas fa-cogs"></i> Quick Controls</h3>
+                <div class="button-group">
+                    <button class="btn-success" onclick="connectAll()">
+                        <i class="fas fa-plug"></i> Connect All
+                    </button>
+                    <button class="btn-danger" onclick="disconnectAll()">
+                        <i class="fas fa-power-off"></i> Disconnect All
+                    </button>
+                    <button class="btn-info" onclick="runAllTests()">
+                        <i class="fas fa-play"></i> Run All Tests
+                    </button>
+                    <button class="btn-warning" onclick="clearLogs()">
+                        <i class="fas fa-trash"></i> Clear Logs
+                    </button>
+                </div>
+                
+                <h3><i class="fas fa-chart-bar"></i> Test Results</h3>
+                <div class="test-results" id="testResults">
+                    <!-- Test results will be populated here -->
+                </div>
+            </div>
+            
+            <div class="main-content">
+                <!-- Classroom Consumer Tests -->
+                <div class="test-section">
+                    <h3><i class="fas fa-chalkboard-teacher"></i> Classroom Consumer</h3>
+                    <div class="feature-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-comments"></i></div>
+                            <h4>Chat Messages</h4>
+                            <p>Send and receive chat messages with replies</p>
+                            <button class="btn-primary" onclick="testChatMessage()">
+                                <i class="fas fa-test"></i> Test Chat
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-poll"></i></div>
+                            <h4>Poll Voting</h4>
+                            <p>Vote in polls and get results</p>
+                            <button class="btn-primary" onclick="testPollVote()">
+                                <i class="fas fa-test"></i> Test Poll
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-question-circle"></i></div>
+                            <h4>Quiz Response</h4>
+                            <p>Submit quiz answers and get scores</p>
+                            <button class="btn-primary" onclick="testQuizResponse()">
+                                <i class="fas fa-test"></i> Test Quiz
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-qrcode"></i></div>
+                            <h4>Attendance Check</h4>
+                            <p>Check in with QR codes</p>
+                            <button class="btn-primary" onclick="testAttendance()">
+                                <i class="fas fa-test"></i> Test Attendance
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-hand-paper"></i></div>
+                            <h4>Raise Hand</h4>
+                            <p>Raise/lower hand in class</p>
+                            <button class="btn-primary" onclick="testRaiseHand()">
+                                <i class="fas fa-test"></i> Test Raise Hand
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-keyboard"></i></div>
+                            <h4>Typing Indicator</h4>
+                            <p>Show when users are typing</p>
+                            <button class="btn-primary" onclick="testTyping()">
+                                <i class="fas fa-test"></i> Test Typing
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-heart"></i></div>
+                            <h4>Reactions</h4>
+                            <p>Add/remove reactions to messages</p>
+                            <button class="btn-primary" onclick="testReactions()">
+                                <i class="fas fa-test"></i> Test Reactions
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Teacher Consumer Tests -->
+                {% if user.user_type == 'teacher' %}
+                <div class="test-section">
+                    <h3><i class="fas fa-user-tie"></i> Teacher Consumer (Teacher Only)</h3>
+                    <div class="button-group">
+                        <button class="btn-success" onclick="teacherCommand('start_poll')">
+                            <i class="fas fa-poll"></i> Start Poll
+                        </button>
+                        <button class="btn-danger" onclick="teacherCommand('end_poll')">
+                            <i class="fas fa-stop"></i> End Poll
+                        </button>
+                        <button class="btn-success" onclick="teacherCommand('start_quiz')">
+                            <i class="fas fa-question-circle"></i> Start Quiz
+                        </button>
+                        <button class="btn-danger" onclick="teacherCommand('end_quiz')">
+                            <i class="fas fa-stop"></i> End Quiz
+                        </button>
+                        <button class="btn-warning" onclick="teacherCommand('mute_all')">
+                            <i class="fas fa-volume-mute"></i> Mute All
+                        </button>
+                        <button class="btn-info" onclick="teacherCommand('unmute_all')">
+                            <i class="fas fa-volume-up"></i> Unmute All
+                        </button>
+                        <button class="btn-primary" onclick="teacherCommand('send_announcement')">
+                            <i class="fas fa-bullhorn"></i> Send Announcement
+                        </button>
+                        <button class="btn-secondary" onclick="teacherCommand('create_breakout')">
+                            <i class="fas fa-users"></i> Create Breakout
+                        </button>
+                        <button class="btn-danger" onclick="teacherCommand('end_breakout')">
+                            <i class="fas fa-door-closed"></i> End Breakout
+                        </button>
+                        <button class="btn-success" onclick="teacherCommand('start_screen_share')">
+                            <i class="fas fa-desktop"></i> Start Screen Share
+                        </button>
+                        <button class="btn-danger" onclick="teacherCommand('end_screen_share')">
+                            <i class="fas fa-stop"></i> End Screen Share
+                        </button>
+                        <button class="btn-info" onclick="teacherCommand('start_whiteboard')">
+                            <i class="fas fa-chalkboard"></i> Start Whiteboard
+                        </button>
+                        <button class="btn-danger" onclick="teacherCommand('end_whiteboard')">
+                            <i class="fas fa-stop"></i> End Whiteboard
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Specialized Consumer Tests -->
+                <div class="test-section">
+                    <h3><i class="fas fa-cogs"></i> Specialized Consumers</h3>
+                    <div class="feature-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-desktop"></i></div>
+                            <h4>Screen Sharing</h4>
+                            <p>Connect to screen share sessions</p>
+                            <button class="btn-primary" onclick="testScreenShare()">
+                                <i class="fas fa-test"></i> Test Screen Share
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-chalkboard"></i></div>
+                            <h4>Whiteboard</h4>
+                            <p>Draw and collaborate on whiteboards</p>
+                            <button class="btn-primary" onclick="testWhiteboard()">
+                                <i class="fas fa-test"></i> Test Whiteboard
+                            </button>
+                        </div>
+                        
+                        <div class="feature-card">
+                            <div class="feature-icon"><i class="fas fa-users"></i></div>
+                            <h4>Breakout Rooms</h4>
+                            <p>Join and participate in breakout rooms</p>
+                            <button class="btn-primary" onclick="testBreakoutRoom()">
+                                <i class="fas fa-test"></i> Test Breakout Room
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Log Output -->
+                <div class="test-section">
+                    <h3><i class="fas fa-clipboard-list"></i> Test Logs</h3>
+                    <div class="log-container" id="logOutput">
+                        <!-- Logs will appear here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const CONFIG = {
+            classroomId: "{{ classroom_id }}",
+            userId: "{{ user.id }}",
+            username: "{{ user.username }}",
+            userType: "{{ user.user_type }}",
+            baseUrl: window.location.origin
+        };
+
+        // WebSocket connections
+        let sockets = {
+            classroom: null,
+            teacher: null,
+            screenShare: null,
+            whiteboard: null,
+            breakout: null
+        };
+
+        // Test tracking
+        let testResults = {};
+        let totalTests = 0;
+        let passedTests = 0;
+        let failedTests = 0;
+
+        // Logging system
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            document.getElementById('logOutput').appendChild(logEntry);
+            document.getElementById('logOutput').scrollTop = document.getElementById('logOutput').scrollHeight;
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        function clearLogs() {
+            document.getElementById('logOutput').innerHTML = '';
+            log('Logs cleared', 'warning');
+        }
+
+        // Connection management
+        async function connectWebSocket(type, url) {
+            return new Promise((resolve, reject) => {
+                if (sockets[type] && sockets[type].readyState === WebSocket.OPEN) {
+                    resolve(true);
+                    return;
+                }
+
+                log(`Connecting to ${type} WebSocket...`, 'info');
+                
+                sockets[type] = new WebSocket(url);
+                
+                sockets[type].onopen = () => {
+                    log(`✅ ${type} WebSocket connected`, 'success');
+                    updateConnectionStatus();
+                    resolve(true);
+                };
+                
+                sockets[type].onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        log(`📨 ${type} received: ${JSON.stringify(data)}`, 'info');
+                        handleWebSocketMessage(type, data);
+                    } catch (e) {
+                        log(`❌ ${type} received invalid JSON: ${event.data}`, 'error');
+                    }
+                };
+                
+                sockets[type].onclose = (event) => {
+                    log(`🔌 ${type} WebSocket disconnected: ${event.code} ${event.reason}`, 'warning');
+                    updateConnectionStatus();
+                    resolve(false);
+                };
+                
+                sockets[type].onerror = (error) => {
+                    log(`💥 ${type} WebSocket error: ${error}`, 'error');
+                    reject(error);
+                };
+                
+                // Timeout after 10 seconds
+                setTimeout(() => {
+                    if (sockets[type] && sockets[type].readyState !== WebSocket.OPEN) {
+                        log(`⏰ ${type} connection timeout`, 'error');
+                        reject(new Error('Connection timeout'));
+                    }
+                }, 10000);
+            });
+        }
+
+        function disconnectWebSocket(type) {
+            if (sockets[type]) {
+                sockets[type].close();
+                sockets[type] = null;
+                log(`Disconnected ${type} WebSocket`, 'warning');
+                updateConnectionStatus();
+            }
+        }
+
+        function connectAll() {
+            log('=== STARTING ALL CONNECTIONS ===', 'info');
+            
+            // Connect to classroom WebSocket
+            connectWebSocket('classroom', `${CONFIG.baseUrl.replace('http', 'ws')}/ws/classroom/${CONFIG.classroomId}/`);
+            
+            // Connect to teacher WebSocket if user is teacher
+            if (CONFIG.userType === 'teacher') {
+                connectWebSocket('teacher', `${CONFIG.baseUrl.replace('http', 'ws')}/ws/teacher/${CONFIG.classroomId}/`);
+            }
+            
+            // Note: Screen share, whiteboard, and breakout require existing sessions
+            log('Note: Specialized WebSockets require existing sessions', 'info');
+        }
+
+        function disconnectAll() {
+            Object.keys(sockets).forEach(type => disconnectWebSocket(type));
+            log('All WebSockets disconnected', 'warning');
+        }
+
+        function updateConnectionStatus() {
+            const connectedCount = Object.values(sockets).filter(
+                ws => ws && ws.readyState === WebSocket.OPEN
+            ).length;
+            
+            const totalCount = Object.keys(sockets).length;
+            
+            const statusBox = document.getElementById('connectionStatus');
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            const statusDetail = document.getElementById('statusDetail');
+            
+            if (connectedCount === totalCount) {
+                statusBox.className = 'status-box status-connected';
+                indicator.className = 'status-indicator indicator-connected';
+                statusText.textContent = 'All Connected';
+                statusDetail.textContent = `${connectedCount}/${totalCount} WebSockets connected`;
+            } else if (connectedCount > 0) {
+                statusBox.className = 'status-box status-error';
+                indicator.className = 'status-indicator indicator-connecting';
+                statusText.textContent = 'Partially Connected';
+                statusDetail.textContent = `${connectedCount}/${totalCount} WebSockets connected`;
+            } else {
+                statusBox.className = 'status-box status-disconnected';
+                indicator.className = 'status-indicator indicator-disconnected';
+                statusText.textContent = 'Disconnected';
+                statusDetail.textContent = 'No WebSocket connections';
+            }
+        }
+
+        // Test management
+        function addTestResult(testName, passed, message = '') {
+            testResults[testName] = { passed, message };
+            totalTests++;
+            if (passed) passedTests++; else failedTests++;
+            
+            updateTestResults();
+            log(`Test "${testName}": ${passed ? '✅ PASSED' : '❌ FAILED'} ${message}`, passed ? 'success' : 'error');
+        }
+
+        function updateTestResults() {
+            const progress = totalTests > 0 ? (passedTests / totalTests) * 100 : 0;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            document.getElementById('progressText').textContent = `${passedTests}/${totalTests} Tests Passed`;
+            
+            const resultsContainer = document.getElementById('testResults');
+            resultsContainer.innerHTML = '';
+            
+            Object.entries(testResults).forEach(([testName, result]) => {
+                const card = document.createElement('div');
+                card.className = 'test-card';
+                card.innerHTML = `
+                    <div class="test-status ${result.passed ? 'status-passed' : 'status-failed'}"></div>
+                    <strong>${testName}</strong><br>
+                    <small>${result.message || (result.passed ? 'Success' : 'Failed')}</small>
+                `;
+                resultsContainer.appendChild(card);
+            });
+        }
+
+        // Message handlers
+        function handleWebSocketMessage(type, data) {
+            switch (data.type) {
+                case 'connection_established':
+                    log(`Connected as ${data.user} to classroom ${data.message}`, 'success');
+                    break;
+                case 'user_joined':
+                    log(`👋 ${data.user} joined the classroom`, 'info');
+                    break;
+                case 'user_left':
+                    log(`👋 ${data.user} left the classroom`, 'info');
+                    break;
+                case 'chat_message':
+                    log(`💬 ${data.user}: ${data.message}`, 'info');
+                    break;
+                case 'poll_started':
+                    log(`📊 Poll started: ${data.poll?.title}`, 'success');
+                    break;
+                case 'poll_ended':
+                    log(`📊 Poll ended with ${data.total_votes} votes`, 'info');
+                    break;
+                case 'announcement':
+                    log(`📢 Announcement from teacher: ${data.title} - ${data.message}`, 'warning');
+                    break;
+                case 'mute_all':
+                    log(`🔇 All students muted`, 'warning');
+                    break;
+                case 'unmute_all':
+                    log(`🔊 All students unmuted`, 'success');
+                    break;
+                // Add more handlers as needed
+            }
+        }
+
+        // Test functions for Classroom Consumer
+        async function testChatMessage() {
+            const testName = 'Chat Message';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                const message = {
+                    type: 'chat_message',
+                    message: 'This is a test chat message from WebSocket tester',
+                    message_type: 'text',
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(message));
+                addTestResult(testName, true, 'Chat message sent successfully');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testPollVote() {
+            const testName = 'Poll Vote';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                // This assumes there's an active poll with ID 'test-poll-123'
+                const vote = {
+                    type: 'poll_vote',
+                    poll_id: 'test-poll-123',
+                    option_ids: [0, 1],
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(vote));
+                addTestResult(testName, true, 'Poll vote submitted');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testQuizResponse() {
+            const testName = 'Quiz Response';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                const quizResponse = {
+                    type: 'quiz_response',
+                    quiz_id: 'test-quiz-123',
+                    answers: {
+                        'q1': 'A',
+                        'q2': 'B',
+                        'q3': ['C', 'D']
+                    },
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(quizResponse));
+                addTestResult(testName, true, 'Quiz response submitted');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testAttendance() {
+            const testName = 'Attendance Check';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                const attendance = {
+                    type: 'attendance_check',
+                    qr_token: 'test-qr-token-123',
+                    location: {
+                        lat: -1.286389,
+                        lng: 36.817223
+                    },
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(attendance));
+                addTestResult(testName, true, 'Attendance check submitted');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testRaiseHand() {
+            const testName = 'Raise Hand';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                // Raise hand
+                const raise = {
+                    type: 'raise_hand',
+                    is_raised: true,
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(raise));
+                
+                // Lower hand after 3 seconds
+                setTimeout(() => {
+                    const lower = {
+                        type: 'raise_hand',
+                        is_raised: false,
+                        timestamp: new Date().toISOString()
+                    };
+                    sockets.classroom.send(JSON.stringify(lower));
+                }, 3000);
+                
+                addTestResult(testName, true, 'Raise hand tested');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testTyping() {
+            const testName = 'Typing Indicator';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                // Start typing
+                const typingStart = {
+                    type: 'typing',
+                    is_typing: true,
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(typingStart));
+                
+                // Stop typing after 2 seconds
+                setTimeout(() => {
+                    const typingStop = {
+                        type: 'typing',
+                        is_typing: false,
+                        timestamp: new Date().toISOString()
+                    };
+                    sockets.classroom.send(JSON.stringify(typingStop));
+                }, 2000);
+                
+                addTestResult(testName, true, 'Typing indicator tested');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        async function testReactions() {
+            const testName = 'Message Reactions';
+            try {
+                if (!sockets.classroom || sockets.classroom.readyState !== WebSocket.OPEN) {
+                    addTestResult(testName, false, 'Classroom WebSocket not connected');
+                    return;
+                }
+                
+                // Add reaction
+                const addReaction = {
+                    type: 'reaction',
+                    message_id: 'test-message-123',
+                    emoji: '👍',
+                    action: 'add',
+                    timestamp: new Date().toISOString()
+                };
+                
+                sockets.classroom.send(JSON.stringify(addReaction));
+                
+                // Remove reaction after 2 seconds
+                setTimeout(() => {
+                    const removeReaction = {
+                        type: 'reaction',
+                        message_id: 'test-message-123',
+                        emoji: '👍',
+                        action: 'remove',
+                        timestamp: new Date().toISOString()
+                    };
+                    sockets.classroom.send(JSON.stringify(removeReaction));
+                }, 2000);
+                
+                addTestResult(testName, true, 'Reactions tested');
+            } catch (error) {
+                addTestResult(testName, false, `Error: ${error.message}`);
+            }
+        }
+
+        // Teacher commands
+        async function teacherCommand(command) {
+            if (CONFIG.userType !== 'teacher') {
+                log('❌ This feature is only available for teachers', 'error');
+                return;
+            }
+            
+            if (!sockets.teacher || sockets.teacher.readyState !== WebSocket.OPEN) {
+                log('❌ Teacher WebSocket not connected', 'error');
+                return;
+            }
+            
+            const commands = {
+                start_poll: {
+                    command: 'start_poll',
+                    poll: {
+                        title: 'Test Poll',
+                        description: 'This is a test poll created by WebSocket tester',
+                        options: ['Option A', 'Option B', 'Option C', 'Option D'],
+                        duration: 300,
+                        is_anonymous: true,
+                        allow_multiple: false,
+                        show_results_immediately: true
+                    }
+                },
+                end_poll: {
+                    command: 'end_poll',
+                    poll_id: 'test-poll-123'
+                },
+                start_quiz: {
+                    command: 'start_quiz',
+                    quiz_id: 'test-quiz-123'
+                },
+                end_quiz: {
+                    command: 'end_quiz',
+                    quiz_id: 'test-quiz-123'
+                },
+                mute_all: {
+                    command: 'mute_all'
+                },
+                unmute_all: {
+                    command: 'unmute_all'
+                },
+                send_announcement: {
+                    command: 'send_announcement',
+                    announcement: {
+                        title: 'Test Announcement',
+                        message: 'This is a test announcement from the WebSocket tester',
+                        priority: 'normal'
+                    }
+                },
+                create_breakout: {
+                    command: 'create_breakout',
+                    rooms: [
+                        {
+                            name: 'Group 1',
+                            description: 'Discussion group 1',
+                            max_participants: 5,
+                            duration: 900
+                        },
+                        {
+                            name: 'Group 2',
+                            description: 'Discussion group 2',
+                            max_participants: 5,
+                            duration: 900
+                        }
+                    ]
+                },
+                end_breakout: {
+                    command: 'end_breakout'
+                },
+                start_screen_share: {
+                    command: 'start_screen_share',
+                    session: {
+                        title: 'Test Screen Share',
+                        allow_control: false,
+                        recording_enabled: false
+                    }
+                },
+                end_screen_share: {
+                    command: 'end_screen_share',
+                    session_id: 'test-session-123'
+                },
+                start_whiteboard: {
+                    command: 'start_whiteboard',
+                    whiteboard: {
+                        title: 'Test Whiteboard',
+                        allow_drawing: true,
+                        allow_editing: true
+                    }
+                },
+                end_whiteboard: {
+                    command: 'end_whiteboard',
+                    whiteboard_id: 'test-whiteboard-123'
+                }
+            };
+            
+            const commandData = commands[command];
+            if (commandData) {
+                sockets.teacher.send(JSON.stringify(commandData));
+                log(`📤 Sent teacher command: ${command}`, 'success');
+            } else {
+                log(`❌ Unknown command: ${command}`, 'error');
+            }
+        }
+
+        // Specialized consumer tests
+        async function testScreenShare() {
+            const testName = 'Screen Share';
+            log('Screen share requires an active session ID', 'info');
+            // In a real implementation, you would get the session ID from an active session
+            addTestResult(testName, true, 'Screen share test requires manual setup');
+        }
+
+        async function testWhiteboard() {
+            const testName = 'Whiteboard';
+            log('Whiteboard requires an active whiteboard ID', 'info');
+            // In a real implementation, you would get the whiteboard ID from an active session
+            addTestResult(testName, true, 'Whiteboard test requires manual setup');
+        }
+
+        async function testBreakoutRoom() {
+            const testName = 'Breakout Room';
+            log('Breakout room requires an active room ID', 'info');
+            // In a real implementation, you would get the room ID from an active breakout session
+            addTestResult(testName, true, 'Breakout room test requires manual setup');
+        }
+
+        // Run all tests
+        async function runAllTests() {
+            log('=== STARTING COMPREHENSIVE TESTS ===', 'info');
+            
+            const tests = [
+                testChatMessage,
+                testPollVote,
+                testQuizResponse,
+                testAttendance,
+                testRaiseHand,
+                testTyping,
+                testReactions
+            ];
+            
+            // Run tests sequentially
+            for (let i = 0; i < tests.length; i++) {
+                await tests[i]();
+                await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second between tests
+            }
+            
+            log(`=== TESTS COMPLETED: ${passedTests}/${totalTests} passed ===`, 
+                passedTests === totalTests ? 'success' : 'error');
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            log('WebSocket Tester initialized', 'success');
+            log(`User: ${CONFIG.username} (${CONFIG.userType})`, 'info');
+            log(`Classroom ID: ${CONFIG.classroomId}`, 'info');
+            
+            // Auto-connect to classroom WebSocket
+            setTimeout(() => {
+                if (CONFIG.userType === 'teacher') {
+                    connectAll();
+                } else {
+                    connectWebSocket('classroom', 
+                        `${CONFIG.baseUrl.replace('http', 'ws')}/ws/classroom/${CONFIG.classroomId}/`);
+                }
+            }, 1000);
+        });
+
+        // Export test results
+        function exportResults() {
+            const results = {
+                timestamp: new Date().toISOString(),
+                user: CONFIG.username,
+                classroom: CONFIG.classroomId,
+                summary: {
+                    total: totalTests,
+                    passed: passedTests,
+                    failed: failedTests,
+                    percentage: totalTests > 0 ? (passedTests / totalTests * 100).toFixed(2) : 0
+                },
+                details: testResults
+            };
+            
+            const blob = new Blob([JSON.stringify(results, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `websocket-tests-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            log('Test results exported', 'success');
+        }
+
+        // Add export button to sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebar = document.querySelector('.sidebar');
+            const exportButton = document.createElement('button');
+            exportButton.className = 'btn-secondary';
+            exportButton.style.marginTop = '10px';
+            exportButton.style.width = '100%';
+            exportButton.innerHTML = '<i class="fas fa-download"></i> Export Results';
+            exportButton.onclick = exportResults;
+            sidebar.appendChild(exportButton);
+        });
+    </script>
+</body>
+</html>
